@@ -1,24 +1,51 @@
-![UrbanPulse — Daily NYC 311 request volume from April 4 through May 29, 2025](docs/overview.svg)
+<div align="center">
 
-# UrbanPulse | NYC 311 Service Analytics
+<img src="docs/overview.svg" alt="UrbanPulse daily NYC 311 request volume from April 4 to May 29, 2025" width="100%">
 
-UrbanPulse turns **520,771 public service requests** into a borough-level dashboard, a seven-day demand forecast and estimates of time to case closure. The project covers the full workflow from collecting NYC Open Data records to validating them in SQL and serving results through FastAPI.
+<h1>UrbanPulse</h1>
 
-**[Quick start](#quick-start) · [Findings](#what-the-data-shows) · [Model evaluation](#model-evaluation) · [Architecture](#architecture) · [Reproduce the analysis](#reproduce-the-analysis)**
+<strong>Smart City Data Engineering &amp; Predictive Analytics</strong>
 
-| Coverage | Agencies | Problem types | Records mapped |
-| --- | ---: | ---: | ---: |
-| April 4 – May 29, 2025 | 14 | 177 | 511,629 of 520,771 |
+<p>From NYC 311 service requests to borough-level demand forecasts and time-to-closure estimates.</p>
 
-## Quick start
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-DF7510?logo=scikitlearn&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-00796B?logo=fastapi&logoColor=white)
+[![License](https://img.shields.io/badge/License-MIT-172E49)](LICENSE)
 
-Download and extract the repository, then open **`dashboard.html`** in a browser. On Windows, you can also double-click **`start.bat`**. The dashboard includes its own data and runs offline without Python, Docker or an API key.
+[Overview](#overview) · [Dashboard](#interactive-dashboard) · [Findings](#borough-insights) · [Architecture](#system-architecture) · [Results](#model-evaluation) · [Setup](#installation) · [Testing](#testing-and-continuous-integration)
 
-Try switching from **Citywide** to **Bronx** to see how the leading problem changes. Hover over the map to inspect local counts, select a problem under **Time to closure**, or use **Export daily CSV** to compare recorded and forecast demand.
+</div>
 
-> The included dashboard shows a historical snapshot. The forecast covers May 30 – June 5, 2025. [Refresh the data](#refresh-and-test) to analyze another period.
+---
 
-## What the data shows
+## Overview
+
+Which service requests account for the most work in each borough? Can a simple weekday forecast improve on last week's numbers? UrbanPulse answers both questions using a reproducible snapshot of [NYC Open Data](https://data.cityofnewyork.us/d/erm2-nwe9).
+
+| Service requests | Calendar days | Agencies | Problem types | Geographic coverage |
+| ---: | ---: | ---: | ---: | --- |
+| **520,771** | 56 | 14 | 177 | All five NYC boroughs |
+
+The four-week weekday average reduced citywide forecast error by **39.4%** in the test week. A borough-level check revealed an exception. In Staten Island, repeating the previous week was more accurate. The dashboard lets readers explore where the citywide result holds and where it breaks down.
+
+## Interactive dashboard
+
+**Download the repository ZIP, extract it and open `dashboard.html` in your browser.** On Windows, double-clicking `start.bat` opens the same dashboard. The report runs offline without installing Python or connecting to a database.
+
+| Question | How to explore it |
+| --- | --- |
+| Which problems drive local demand? | Switch from **Citywide** to **Bronx** and compare the ranked bars. |
+| Where are requests concentrated? | Hover over the coordinate grid to inspect counts in each cell. |
+| How long might a case remain open? | Select a borough and problem under **Time to closure** and check the training sample size. |
+| What workload does the forecast imply? | Compare the solid and dashed lines, then select **Export daily CSV** to examine the values. |
+
+> [!NOTE]
+> The bundled data covers **April 4 – May 29, 2025**. The forecast of **66,538 requests** covers May 30 – June 5, 2025. Actual counts for those seven days fall outside the snapshot. [Refresh the data](#refresh-and-test) to analyze a different period.
+
+## Borough insights
 
 Illegal parking accounted for **90,850 requests (17.4%)** citywide. The citywide ranking hides a different pattern in the Bronx and Manhattan, where residential noise was the most frequently reported problem.
 
@@ -34,32 +61,9 @@ Another 419 requests had no specified borough and are included in the citywide t
 
 [Explore the ranking query](sql/analysis.sql) · [Inspect the underlying report](data/report.json)
 
-## Model evaluation
+---
 
-Both models were tested on dates later than their training data. **Mean absolute error (MAE)** measures the average size of a prediction error in requests or hours. Lower is better.
-
-| Prediction | Baseline MAE | Model MAE | Reduction in MAE |
-| --- | ---: | ---: | ---: |
-| Daily citywide demand | 828.9 requests | 502.0 requests | **39.4%** |
-| Time to closure, capped at 7 days | 43.76 hours | 30.96 hours | **29.3%** |
-
-### How many requests should teams expect?
-
-For each day of the week, the forecast averages the four preceding occurrences of that weekday. During **May 23–29**, it outperformed repeating the previous week citywide and in four of five boroughs. **Staten Island was the exception**. Repeating the prior week produced an MAE of 55.9 requests, compared with 67.0 for the four-week average.
-
-Using the full snapshot, the model projected **66,538 requests** for the following seven days. The included data ends before that forecast period, so its actual outcome is unknown here.
-
-### How long might a request stay open?
-
-A scikit-learn decision tree groups requests by borough and problem type. Each prediction uses the median capped closure time of the training records in its leaf. The model was evaluated on **68,265 requests created May 16–22**, with another week available to observe closures. The baseline predicts the overall training median for every case.
-
-The target is capped at **168 hours**. Missing or invalid closure times receive the cap. A Closed status records an administrative action and cannot establish whether the underlying problem was fixed. With a mean error of about 31 hours, estimates are useful for comparing groups and too uncertain for individual service commitments.
-
-Both evaluations cover a single week. Assessing year-round reliability would require repeated tests across seasons and holidays.
-
-[Review the model code](analytics.py) · [Read the evaluation design](docs/data.md#closure-experiment)
-
-## Architecture
+## System architecture
 
 ```mermaid
 flowchart TD
@@ -70,7 +74,7 @@ flowchart TD
     E --> F[Daily SQL aggregates]
     E --> G[Closure model]
     F --> H[Demand forecast]
-    G --> I[Snapshot report]
+    G --> I[JSON report]
     H --> I
     I --> J[Offline dashboard]
     I --> K[FastAPI]
@@ -78,6 +82,8 @@ flowchart TD
     L --> M[Power BI]
     N[Airflow schedule] -.-> B
 ```
+
+The included build uses SQLite. PostgreSQL supports the same request schema and adds a reporting path through dbt and Power BI. The dashboard embeds the report at build time, so filtering by borough requires no database queries.
 
 | Layer | Implementation |
 | --- | --- |
@@ -87,7 +93,9 @@ flowchart TD
 | [Reporting](build.py) | Generates a compact JSON report and embeds the results in a standalone dashboard. [FastAPI](api.py) serves the same snapshot. |
 | Optional integrations | [Airflow](dags/urbanpulse.py) schedules refreshes. [dbt](transform/) builds and tests a PostgreSQL reporting view. [Power Query and DAX](powerbi/) support Power BI Desktop. |
 
-### Data quality
+## Data quality and relational design
+
+Each row in `request` represents one service request. Its primary key comes from the city's `unique_key` field. Foreign keys connect it to the `agency`, `problem` and `borough` tables. The `daily_volume` view stores counts and duration sums so analysts can calculate a weighted mean across groups.
 
 The pipeline accepted all 520,771 distinct request IDs. Records remain in total demand even when an individual field cannot support a particular calculation.
 
@@ -97,11 +105,60 @@ The pipeline accepted all 520,771 distinct request IDs. Records remain in total 
 
 The geographic view groups coordinates rounded to 0.01°. The snapshot excludes street addresses and free-text descriptions. [Data dictionary and source checksum](docs/data.md)
 
-## Reproduce the analysis
+---
 
-Use Python 3.12 and run commands from the extracted repository root. The default build uses SQLite and the included compressed CSV. No API key or notebook is required.
+## Model evaluation
 
-**Windows PowerShell**
+Each evaluation uses a later week of data than the training period. **Mean absolute error (MAE)** measures the average size of the error in the original units. Lower values indicate more accurate predictions.
+
+$$
+\mathrm{MAE}=\frac{1}{n}\sum_{i=1}^{n}\left|y_i-\hat{y}_i\right|
+$$
+
+| Task | Baseline | Model | Baseline MAE | Model MAE | Error reduction |
+| --- | --- | --- | ---: | ---: | ---: |
+| Daily demand | Repeat prior week | Four-week weekday mean | 828.9 requests | 502.0 requests | **39.4%** |
+| Capped closure time | Training median | Decision tree with leaf medians | 43.76 hours | 30.96 hours | **29.3%** |
+
+### Demand forecast by borough
+
+For each day from May 23 through May 29, the model averaged the four preceding observations of the same weekday from the training period. The table shows mean absolute error in requests per day.
+
+| Borough | Repeat prior week | Weekday mean | Lower error |
+| --- | ---: | ---: | --- |
+| Brooklyn | 232.4 | 180.7 | Weekday mean |
+| Queens | 292.3 | 137.1 | Weekday mean |
+| Manhattan | 237.0 | 129.3 | Weekday mean |
+| Bronx | 147.0 | 85.0 | Weekday mean |
+| Staten Island | 55.9 | 67.0 | Repeat prior week |
+
+### Time to closure
+
+The decision tree uses borough and problem type. Each leaf predicts the median capped closure time among its training records. The dashboard displays combinations with at least 30 training examples.
+
+| Phase | Dates in 2025 | Purpose |
+| --- | --- | --- |
+| Training | April 4 – May 8 | Fit the tree and calculate the baseline median. |
+| Follow-up | May 9–15 | Allow seven days for the last training cases to close. |
+| Evaluation | May 16–22 | Score predictions for 68,265 new requests. |
+| Follow-up | May 23–29 | Observe the final evaluation cases for seven days. |
+
+### Limitations
+
+The target is capped at **168 hours**. Missing or invalid closure times receive the cap. A Closed status records an administrative action and cannot establish whether the underlying problem was fixed. With a mean error of about 31 hours, estimates are useful for comparing groups and too uncertain for individual service commitments.
+
+Both evaluations cover a single week. Assessing year-round reliability would require repeated tests across seasons and holidays.
+
+[Review the model code](analytics.py) · [Read the evaluation design](docs/data.md#closure-experiment)
+
+---
+
+## Installation
+
+Use Python 3.12 from the repository root to rebuild the snapshot or run the API. The offline dashboard works independently of these steps.
+
+<details>
+<summary><strong>Windows PowerShell</strong></summary>
 
 ```powershell
 py -3.12 -m venv .venv
@@ -110,7 +167,10 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn api:app --port 8000
 ```
 
-**macOS or Linux**
+</details>
+
+<details>
+<summary><strong>macOS or Linux</strong></summary>
 
 ```bash
 python3.12 -m venv .venv
@@ -119,6 +179,26 @@ python -m pip install -r requirements.txt
 python build.py
 python -m uvicorn api:app --port 8000
 ```
+
+</details>
+
+<details>
+<summary><strong>Docker Compose, PostgreSQL and dbt</strong></summary>
+
+Copy `.env.example` to `.env`, set a long random alphanumeric POSTGRES_PASSWORD, then run the following commands with Docker Compose. Allow the first build to finish loading the warehouse before starting dbt.
+
+```bash
+docker compose up --build -d db app
+docker compose logs -f app
+# Once Uvicorn is ready, press Ctrl+C to stop following logs
+docker compose --profile analytics run --build --rm dbt
+```
+
+The dashboard uses port 8000. PostgreSQL uses port 5432. The optional dbt container builds and tests the reporting view. [Power BI setup, Airflow scheduling and Docker refresh instructions](docs/integrations.md).
+
+</details>
+
+## API reference
 
 Visit [the dashboard](http://127.0.0.1:8000) or [interactive API documentation](http://127.0.0.1:8000/docs). Stop the server with Ctrl+C. To serve the bundled report immediately, skip the build command.
 
@@ -148,24 +228,13 @@ python -m unittest discover -s tests -v
 
 Each build **replaces** the working warehouse snapshot, report and dashboard. Use a dedicated database. The bundled source CSV stays intact. Run `python build.py` to restore the included period. Live records may change as agencies update cases. The README numbers refer to the shipped snapshot.
 
-## PostgreSQL and Docker
-
-Copy `.env.example` to `.env`, set a long random alphanumeric POSTGRES_PASSWORD, then run the following commands with Docker Compose. Allow the first build to finish loading the warehouse before starting dbt.
-
-```bash
-docker compose up --build -d db app
-docker compose logs -f app
-# Once Uvicorn is ready, press Ctrl+C to stop following logs
-docker compose --profile analytics run --build --rm dbt
-```
-
-The dashboard uses port 8000. PostgreSQL uses port 5432. The optional dbt container builds and tests the reporting view. [Power BI setup, Airflow scheduling and Docker refresh instructions](docs/integrations.md).
-
-## Testing and repository guide
+## Testing and continuous integration
 
 The [test suite](tests/test_platform.py) checks duration calculations, invalid fields, repeatable imports, weekly forecast alignment and consistency between the report and API. The [GitHub Actions workflow](.github/workflows/ci.yml) runs builds against SQLite and PostgreSQL on pushes and pull requests.
 
 The bundled results were generated with SQLite. See [verification scope](docs/integrations.md#verification-scope) for the integration checks that remain.
+
+## Repository guide
 
 | Path | Purpose |
 | --- | --- |
@@ -176,6 +245,22 @@ The bundled results were generated with SQLite. See [verification scope](docs/in
 | [dags/](dags/) · [powerbi/](powerbi/) | Optional Airflow DAG, Power Query and DAX measures |
 | [tests/](tests/) · [.github/workflows/ci.yml](.github/workflows/ci.yml) | Unit tests and SQLite/PostgreSQL CI workflow |
 
+## Future development
+
+- Evaluate forecasts across multiple seasons using rolling weekly test periods.
+- Compare weekday averages with holiday-aware forecasts for each borough.
+- Measure closure errors separately by agency and problem type to identify groups with unreliable estimates.
+
 ## Data source and license
 
-Source: [NYC Open Data · 311 Service Requests from 2020 to Present](https://data.cityofnewyork.us/d/erm2-nwe9), dataset `erm2-nwe9`. This independent analysis is unaffiliated with the City of New York. The [MIT license](LICENSE) covers the project code. City data remains subject to the [NYC Open Data terms](https://opendata.cityofnewyork.us/overview/terms-of-use/).
+The [NYC 311 Service Requests dataset](https://data.cityofnewyork.us/d/erm2-nwe9) is published by NYC Open Data under dataset ID `erm2-nwe9`. The [MIT license](LICENSE) covers the project code. The [NYC Open Data terms](https://opendata.cityofnewyork.us/overview/terms-of-use/) apply to the city data.
+
+UrbanPulse is an independent project unaffiliated with the City of New York.
+
+---
+
+<div align="center">
+
+[Back to overview](#overview) · [Data dictionary](docs/data.md) · [Integration guide](docs/integrations.md)
+
+</div>

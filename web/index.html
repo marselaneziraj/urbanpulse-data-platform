@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UrbanPulse • NYC 311</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#122940;font:14px system-ui, sans-serif;font-variant-numeric:tabular-nums}header{background:#0d253c;color:white}main,nav{max-width:1260px;margin:auto;padding:0 30px}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{height:72px}.brand{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:720;letter-spacing:-.8px}nav small{color:#a9c3d8}small,label{font-size:11px;letter-spacing:1.25px;text-transform:uppercase;font-weight:700;color:#536b80}h1{font-size:32px;letter-spacing:-1.2px;margin:0 0 5px}h2{font-size:17px;letter-spacing:-.35px;margin:0 0 6px}p{color:#567086;line-height:1.55;margin:0}.title{margin:27px 0 21px}select,button{font:inherit;border:1px solid #cfdae5;border-radius:8px;padding:10px 14px;color:inherit;background:white;cursor:pointer;max-width:100%}button{background:#103d56;color:white;border:0}section{display:grid;gap:16px;margin-bottom:16px;grid-template-columns:1.55fr 1fr}article{background:white;border:1px solid #dfe7ee;border-radius:14px;padding:21px;min-width:0;box-shadow:0 2px 3px #22394a04}.stats{grid-template-columns:repeat(4,1fr)}strong{display:block;font-size:31px;letter-spacing:-1px;margin:7px 0 2px}.stats p,article p{font-size:13px}.accent{color:#007b72}.tag{background:#d9f7ef;padding:6px 10px;border-radius:6px;color:#006c63;font-size:12px;font-weight:600}svg{display:block;max-width:100%}#chart{margin-top:16px}#map{height:270px;width:100%}.geo{background:#102b42;color:white}.geo p{color:#c1d6e7}.bar{display:grid;grid-template-columns:40% 1fr 65px;gap:12px;align-items:center;margin-top:14px;font-size:13px}.bar span{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.bar b{text-align:right}.track{background:#edf3f7;border-radius:4px}.track div{height:10px;background:#16877e;border-radius:4px}.form{display:grid;grid-template-columns:1fr 2fr;gap:9px;margin:18px 0 12px}.estimate{background:#eef6fa;padding:14px;border-radius:10px;margin-bottom:12px}details{margin:18px 0 36px}summary{cursor:pointer;font-weight:600}details p{margin-top:12px}a{color:#00756e}.key{display:flex;gap:15px;font-size:12px;color:#52697d}.key b{color:#087e78}.key i{font-style:normal;color:#ac5417}#hover{min-height:20px}#tip{position:fixed;pointer-events:none;background:#071b2d;color:white;border-radius:6px;padding:8px 12px;font-size:12px} @media(max-width:850px){section{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}main,nav{padding:0 14px}article{padding:14px}h1{font-size:26px}strong{font-size:24px}nav small{font-size:9px}.bar{font-size:12px}.form{grid-template-columns:1fr}}
+</style>
+<header><nav><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" fill="#37d6bc" rx="10"/><path d="M4 20H10L14 10L20 27L24 16L27 20H32" stroke="#10364a" stroke-width="3" fill="none"/></svg>UrbanPulse</div><small>New York City &nbsp; / &nbsp; 311 Operations</small></nav></header>
+<main>
+<div class="row title"><div><h1>Service request overview</h1><p id="range"></p></div><div class="row"><select aria-label="Borough" id="area"></select><button id="download">Export daily CSV ↓</button></div></div>
+<section class="stats" id="stats"></section>
+<section><article><div class="row"><h2>Daily request volume</h2><div class="key"><b>━ Recorded</b><i>┅ Forecast</i></div></div><p id="lead"></p><svg viewBox="0 0 640 240" id="chart" role="img" aria-label="Daily requests and seven-day projection"></svg><p id="hover"></p></article>
+<article class="geo"><h2>Where requests were filed</h2><p>NYC coordinate grid · Brighter cells show more reports</p><svg viewBox="0 0 430 340" id="map" aria-label="NYC request density by location"></svg><p id="mapped"></p></article></section>
+<section><article><h2>Most reported problems</h2><p>Ranked by requests in the selected area</p><div id="bars"></div></article>
+<article><div class="row"><h2>Time to closure</h2><span class="tag">Decision tree</span></div><p>Choose a borough and problem for a model estimate.</p><div class="form"><select aria-label="Estimate borough" id="place"></select><select aria-label="Estimate problem" id="problem"></select></div><div class="estimate"><small>Estimated hours · capped at 168</small><strong class="accent" id="estimate"></strong><p id="support"></p></div><p id="score"></p></article></section>
+<article><h2>How reliable is the forecast?</h2><p id="accuracy"></p></article>
+<details><summary>Data quality, sources and limitations</summary><p id="audit"></p><p>Closure means a recorded Closed status with a valid timestamp. It does not establish that the issue was fixed. For prediction, missing or invalid closures count as 168 hours. Estimates use the median in each tree leaf. Only borough and problem pairs with at least 30 training records appear. The forecast averages up to four previous matching weekdays. All dates refer to the snapshot, including projections immediately after it.</p><p><a href="https://data.cityofnewyork.us/d/erm2-nwe9">NYC Open Data · 311 Service Requests</a> · Independent portfolio project</p></details>
+</main><div id="tip" hidden></div>
+<script>
+const data=__REPORT__;
+const el=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US'),sum=a=>a.reduce((x,y)=>x+y,0);
+const date=s=>new Date(s+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC',year:'numeric'});
+const dates=data.dates.slice();
+for(let i=0;i<7;i++) dates.push(new Date(Date.parse(dates.at(-1))+86400000).toISOString().slice(0,10));
+const options=(id,items)=>el(id).replaceChildren(...items.map(v=>new Option(v,v)));
+options('area',['Citywide',...Object.keys(data.areas).filter(x=>x!=='Citywide')]);
+const model=data.model;
+options('place',[...new Set(model.estimates.map(r=>r[0]))]);
+function estimate(){
+ const row=model.estimates.find(r=>r[0]===el('place').value&&r[1]===el('problem').value);
+ el('estimate').textContent=row?row[2]+' h':'Unavailable';
+ el('support').textContent=row?fmt(row[3])+' training requests for this combination':'Insufficient history';
+}
+function choices(){
+ options('problem',model.estimates.filter(r=>r[0]===el('place').value).sort((a,b)=>b[3]-a[3]).map(r=>r[1]));estimate();
+}
+el('place').onchange=choices;el('problem').onchange=estimate;
+el('score').textContent='Citywide test week starting '+date(model.start)+' · Mean absolute error was '+model.mae+' h versus '+model.naive+' h for the overall median across '+fmt(model.size)+' requests.';
+el('range').textContent=date(dates[0])+' – '+date(data.dates.at(-1))+'   ·   '+data.dates.length+' days of NYC 311 data';
+const a=data.audit;
+el('audit').textContent=fmt(a.loaded)+' loaded from '+data.source+' · '+fmt(a.duplicates||0)+' duplicates · '+fmt(a.rejected||0)+' rejected · '+fmt(a.unmapped||0)+' unmapped · '+fmt(a.invalid_closure||0)+' invalid closure dates. Coordinates rounded to 0.01°. Counts reflect reporting activity, not population-adjusted rates.';
+function draw(){
+ const area=el('area').value,r=data.areas[area],s=r.series,n=sum(s),f=r.forecast,v=s.concat(f.next);
+ const kpis=[['Total requests',fmt(n),fmt(Math.round(n/s.length))+' per day'],['Timed closures',(100*r.closed/n).toFixed(1)+'%',fmt(r.closed)+' valid closures'],['Mean closure',r.avg===null?'—':r.avg+' h','Timed closures only'],['Next 7 days',fmt(sum(f.next)),'Projected requests']];
+ el('stats').innerHTML=kpis.map(([k,v,d],i)=>'<article><small>'+k+'</small><strong class="'+(i===3?'accent':'')+'">'+v+'</strong><p>'+d+'</p></article>').join('');
+ const peak=s.indexOf(Math.max(...s));
+ el('lead').textContent='Peak day was '+date(dates[peak])+' with '+fmt(s[peak])+' requests.';
+ const max=Math.max(...v),step=Math.ceil(max/4),x=i=>55+567*i/(v.length-1),y=m=>204-180*m/(4*step);
+ let chart='<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#27bba1" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient></defs>';
+ for(let i=0;i<=4;i++)chart+='<path d="M53 '+y(i*step)+'H630" stroke="#e2ebf1"/><text x="46" y="'+(y(i*step)+4)+'" text-anchor="end" fill="#677b8c" font-size="12">'+fmt(i*step)+'</text>';
+ const points=v.map((m,i)=>x(i)+','+y(m)),line=points.slice(0,s.length).join(' ');
+ chart+='<polygon points="55,204 '+line+' '+x(s.length-1)+',204" fill="url(#fade)"/><polyline fill="none" stroke="#00877c" stroke-width="2.7" points="'+line+'"/><polyline fill="none" stroke="#d97925" stroke-width="2.7" stroke-dasharray="5 3" points="'+points.slice(s.length-1).join(' ')+'"/>';
+ v.forEach((m,i)=>{
+ if(i%Math.ceil(v.length/6)===0) chart+='<text x="'+x(i)+'" y="227" text-anchor="middle" fill="#52697d" font-size="12">'+date(dates[i]).split(',')[0]+'</text>';
+ chart+='<circle cx="'+x(i)+'" cy="'+y(m)+'" r="3" fill="'+(i<s.length?'#00877c':'#da7821')+'"/><rect x="'+(x(i)-283/(v.length-1))+'" width="'+567/(v.length-1)+'" height="207" fill="transparent" data-tip="'+date(dates[i])+' · '+fmt(m)+(i<s.length?' requests':' projected')+'"/>';
+ });
+ el('chart').innerHTML=chart;el('hover').textContent='Projection for '+date(dates[s.length])+' – '+date(dates.at(-1))+'. Hover for daily counts.';
+ const high=Math.max(1,...r.grid.map(c=>c[2]));
+ el('map').innerHTML=r.grid.map(([lat,lon,m])=>{
+ const z=Math.log1p(m)/Math.log1p(high);
+ return '<circle cx="'+(15+(lon+74.27)*680)+'" cy="'+(8+(40.93-lat)*860)+'" r="'+(1+z*3.6)+'" fill="hsl('+(180-z*z*135)+' 85% '+(32+z*40)+'%)" data-tip="'+lat+', '+lon+' · '+fmt(m)+' requests"/>';
+ }).join('');
+ el('mapped').textContent=fmt(sum(r.grid.map(c=>c[2])))+' mapped · Peak cell '+fmt(r.grid.at(-1)?.[2]||0);
+ el('bars').replaceChildren();
+ for(const [p,m] of r.top){
+ const b=document.createElement('div');b.className='bar';
+ b.innerHTML='<span></span><div class="track"><div style="width:'+100*m/r.top[0][1]+'%"></div></div><b>'+fmt(m)+'</b>';
+ b.firstChild.textContent=p;b.title=p;el('bars').append(b);
+ }
+ el('accuracy').textContent='In the final recorded week, the weekday average missed by '+fmt(f.mae)+' requests per day on average in '+area+'. Repeating the previous week missed by '+fmt(f.naive)+'. Lower is better.';
+ el('place').value=area;if(!el('place').value)el('place').selectedIndex=0;choices();
+ el('download').onclick=()=>{
+ const csv=['date,requests,kind',...v.map((m,i)=>[dates[i],m,i<s.length?'observed':'forecast'].join(','))].join('\n');
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));link.download='UrbanPulse-'+area+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+ };
+}
+document.onpointermove=e=>{const t=el('tip');t.hidden=!e.target.dataset.tip;if(!t.hidden){t.textContent=e.target.dataset.tip;t.style.left=Math.min(innerWidth-t.offsetWidth-8,e.clientX+10)+'px';t.style.top=e.clientY+15+'px'}};
+el('area').onchange=draw;draw();
+</script></html>

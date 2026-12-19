@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.db*
+*.tmp
+*.part
+data/live*
+transform/target/
+transform/logs/
+transform/.user.yml
+.DS_Store
+.git

@@ -1,0 +1,18 @@
+version: 2
+sources:
+  - name: raw
+    schema: public
+    tables:
+      - name: request
+        columns:
+          - name: id
+            tests: [unique, not_null]
+          - name: created_at
+            tests: [not_null]
+models:
+  - name: service_daily
+    columns:
+      - name: requests
+        tests: [not_null]
+      - name: service_day
+        tests: [not_null]

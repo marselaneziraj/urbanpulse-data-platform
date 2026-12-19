@@ -1,0 +1,12 @@
+urbanpulse:
+  target: docker
+  outputs:
+    docker:
+      type: postgres
+      host: db
+      port: 5432
+      user: urban
+      password: "{{ env_var('PGPASSWORD') }}"
+      dbname: urban
+      schema: analytics
+      threads: 2

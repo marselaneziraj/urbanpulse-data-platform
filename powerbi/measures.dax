@@ -1,0 +1,7 @@
+Requests = SUM(ServiceDaily[requests])
+
+Timed Closures = SUM(ServiceDaily[timed_closures])
+
+Timed Closure Rate = DIVIDE([Timed Closures], [Requests])
+
+Mean Hours = DIVIDE(SUM(ServiceDaily[total_hours]), [Timed Closures])
